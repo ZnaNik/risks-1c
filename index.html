@@ -3,584 +3,216 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Почему нельзя читать напрямую из 1С | HR Data Architecture</title>
+<title>Read-нагрузка на 1С: риски и решение через ДВХ</title>
 <style>
-:root{--bg:#fff;--sidebar-bg:#f4f5f7;--text:#172b4d;--muted:#6b778c;--border:#dfe1e6;--accent:#0052cc;--accent-bg:#deebff;--green:#00875a;--green-bg:#e3fcef;--red:#de350b;--red-bg:#ffebe6;--orange:#ff991f;--orange-bg:#fffae6;--purple:#6554c0;--purple-bg:#eae6ff;--code-bg:#f4f5f7}
+:root{--bg:#fff;--text:#172b4d;--muted:#6b778c;--border:#dfe1e6;--accent:#0052cc;--accent-bg:#deebff;--green:#00875a;--green-bg:#e3fcef;--red:#de350b;--red-bg:#ffebe6;--orange:#ff991f;--orange-bg:#fffae6;--code-bg:#f4f5f7}
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:var(--text);background:var(--bg);line-height:1.7;display:flex;min-height:100vh}
-.sidebar{width:260px;min-width:260px;background:var(--sidebar-bg);border-right:1px solid var(--border);padding:20px 0;position:fixed;top:0;left:0;height:100vh;overflow-y:auto;z-index:100}
-.sidebar-header{padding:0 16px 16px;border-bottom:1px solid var(--border);margin-bottom:8px}
-.sidebar-header h2{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
-.sidebar-header .pn{font-size:15px;font-weight:700;color:var(--text);margin-top:4px}
-.sidebar nav a{display:block;padding:6px 16px;color:var(--text);text-decoration:none;font-size:13px;border-left:3px solid transparent;transition:all .15s}
-.sidebar nav a:hover{background:var(--accent-bg);border-left-color:var(--accent);color:var(--accent)}
-.sidebar nav .sh{font-weight:600;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin-top:14px;pointer-events:none;padding-bottom:2px}
-.main{margin-left:260px;flex:1;max-width:1020px;padding:32px 44px 80px}
-.page-header{margin-bottom:32px;padding-bottom:20px;border-bottom:2px solid var(--border)}
-.page-header h1{font-size:24px;font-weight:700;margin-bottom:6px}
-.page-header .meta{font-size:12px;color:var(--muted)}
-.page-header .meta span{margin-right:14px}
-.badge{display:inline-block;padding:2px 7px;border-radius:3px;font-size:11px;font-weight:600;text-transform:uppercase}
-.badge-red{background:var(--red-bg);color:var(--red)}
-.badge-green{background:var(--green-bg);color:var(--green)}
-.badge-orange{background:var(--orange-bg);color:var(--orange)}
-section{margin-bottom:44px}
-h2{font-size:20px;font-weight:700;margin-bottom:14px;padding-bottom:6px;border-bottom:1px solid var(--border)}
-h3{font-size:16px;font-weight:600;margin:20px 0 10px}
-h4{font-size:14px;font-weight:600;margin:16px 0 8px}
-p{margin-bottom:12px;font-size:14px}
-table{width:100%;border-collapse:collapse;margin:12px 0 20px;font-size:13px}
-th{background:var(--sidebar-bg);font-weight:600;text-align:left;padding:8px 10px;border:1px solid var(--border);font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
-td{padding:8px 10px;border:1px solid var(--border);vertical-align:top}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:var(--text);background:var(--bg);line-height:1.6;max-width:900px;margin:0 auto;padding:32px 40px 60px}
+h1{font-size:22px;font-weight:700;margin-bottom:4px}
+.meta{font-size:12px;color:var(--muted);margin-bottom:24px;padding-bottom:16px;border-bottom:2px solid var(--border)}
+h2{font-size:17px;font-weight:700;margin:28px 0 10px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+h3{font-size:14px;font-weight:600;margin:16px 0 8px}
+p{margin-bottom:10px;font-size:13.5px}
+table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:12.5px}
+th{background:#f4f5f7;font-weight:600;text-align:left;padding:6px 8px;border:1px solid var(--border);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+td{padding:6px 8px;border:1px solid var(--border);vertical-align:top}
 tr:hover td{background:#fafbfc}
-.panel{padding:14px 18px;border-radius:4px;margin:14px 0 20px;border-left:4px solid;font-size:13px;line-height:1.6}
+.panel{padding:12px 16px;border-radius:4px;margin:12px 0 16px;border-left:4px solid;font-size:12.5px}
 .panel-info{background:var(--accent-bg);border-color:var(--accent)}
 .panel-success{background:var(--green-bg);border-color:var(--green)}
-.panel-warning{background:var(--orange-bg);border-color:var(--orange)}
 .panel-danger{background:var(--red-bg);border-color:var(--red)}
-.panel strong{display:block;margin-bottom:3px}
-code{background:var(--code-bg);padding:1px 5px;border-radius:3px;font-size:12px;font-family:'SF Mono','Fira Code',monospace}
-ul,ol{margin:6px 0 14px 22px;font-size:14px}
-li{margin-bottom:5px}
-a{color:var(--accent);text-decoration:none}
-a:hover{text-decoration:underline}
-.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:20px 0}
-.compare-card{border:1px solid var(--border);border-radius:8px;padding:20px;position:relative}
-.compare-card.bad{border-color:var(--red);border-width:2px}
-.compare-card.good{border-color:var(--green);border-width:2px}
-.compare-card h4{margin:0 0 12px;font-size:14px;font-weight:700}
-.compare-card.bad h4{color:var(--red)}
-.compare-card.good h4{color:var(--green)}
-.compare-card ul{margin:0;padding-left:18px;font-size:13px}
-.compare-card li{margin-bottom:6px}
-.risk-high{color:var(--red);font-weight:600}
-.risk-med{color:var(--orange);font-weight:600}
-.risk-low{color:var(--green);font-weight:600}
-.flow-diagram{background:#f8f9fa;border:1px solid var(--border);border-radius:8px;padding:24px;margin:16px 0;text-align:center}
-.flow-diagram svg{max-width:100%;height:auto}
-.analogy{background:linear-gradient(135deg,#f0f4ff 0%,#e8f5e9 100%);border-radius:8px;padding:16px 20px;margin:14px 0;font-size:13px;border:1px solid #e0e7ff}
-.analogy strong{color:var(--accent)}
-.number-card{display:flex;gap:16px;flex-wrap:wrap;margin:16px 0}
-.number-card .nc{background:var(--sidebar-bg);border-radius:8px;padding:16px 20px;flex:1;min-width:140px;text-align:center}
-.number-card .nc .val{font-size:24px;font-weight:800;color:var(--accent)}
-.number-card .nc .lbl{font-size:11px;color:var(--muted);margin-top:4px}
-@media(max-width:1024px){.sidebar{display:none}.main{margin-left:0;padding:20px}.compare-grid{grid-template-columns:1fr}.number-card{flex-direction:column}}
+.panel strong{display:block;margin-bottom:2px}
+code{background:var(--code-bg);padding:1px 4px;border-radius:3px;font-size:11.5px;font-family:'SF Mono','Fira Code',monospace}
+ul{margin:4px 0 12px 20px;font-size:13px}
+li{margin-bottom:3px}
+.r{color:var(--red);font-weight:600}
+.g{color:var(--green);font-weight:600}
+.o{color:var(--orange);font-weight:600}
+.flow{background:#f8f9fa;border:1px solid var(--border);border-radius:8px;padding:20px;margin:14px 0;text-align:center}
+.flow svg{max-width:100%;height:auto}
+.num{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+.num .n{background:#f4f5f7;border-radius:6px;padding:12px 16px;flex:1;min-width:120px;text-align:center}
+.num .n .v{font-size:20px;font-weight:800;color:var(--accent)}
+.num .n .l{font-size:10px;color:var(--muted);margin-top:2px}
+@media(max-width:768px){body{padding:16px}.num{flex-direction:column}}
 </style>
 </head>
 <body>
-<aside class="sidebar">
-<div class="sidebar-header">
-<h2>HR Data Architecture</h2>
-<div class="pn">Риски прямого чтения из 1С</div>
-</div>
-<nav>
-<a href="#tldr">TL;DR</a>
-<a href="#analogy">Простая аналогия</a>
-<a href="#compare">Сравнение подходов</a>
-<a class="sh">Риски</a>
-<a href="#risks">Таблица рисков</a>
-<a href="#scenarios">Бизнес-сценарии</a>
-<a class="sh">Решение</a>
-<a href="#solution">Как правильно</a>
-<a href="#flow">Схема потоков</a>
-<a href="#speed">Скорость</a>
-<a href="#mcp">Почему MCP работает</a>
-<a href="#dq">Контроль качества</a>
-</nav>
-</aside>
 
-<main class="main">
-<div class="page-header">
-<h1>Почему нельзя читать данные напрямую из 1С</h1>
-<div class="meta">
-<span>HR Data Domain</span>
-<span>Май 2026</span>
-<span class="badge badge-red">Архитектурный риск</span>
-</div>
-</div>
+<h1>Почему read-нагрузка напрямую в 1С — архитектурный антипаттерн</h1>
+<div class="meta">HR Data Domain &middot; Май 2026 &middot; Решение: CDC &#8594; HRDWH &#8594; витрина</div>
 
-<!-- TL;DR -->
-<section id="tldr">
-<h2>TL;DR — в одном абзаце</h2>
+<!-- ===== 1. ЧТО ТАКОЕ 1С ===== -->
+<h2>1. Что такое 1С в нашем контексте</h2>
 
-<div class="panel panel-danger">
-<strong>Проблема:</strong>
-1С — это система для кадровиков (оформить приём, начислить ЗП, провести увольнение). Когда 8 сервисов и 5 дашбордов одновременно тянут из неё данные напрямую — она тормозит, кадровики не могут работать, а потребители получают грязные данные без фильтрации и контроля.
-</div>
-
-<div class="panel panel-success">
-<strong>Решение:</strong>
-1С отдаёт данные один раз через CDC (Change Data Capture) в хранилище данных (ДВХ). Потребители читают из готовой витрины в ДВХ. Нагрузка на 1С = ноль. Данные проверены, отфильтрованы, персонализированы.
-</div>
-
-<div class="number-card">
-<div class="nc"><div class="val">0</div><div class="lbl">read-запросов к 1С<br>от потребителей</div></div>
-<div class="nc"><div class="val">&lt;2 сек</div><div class="lbl">ответ витрины<br>на 10M строк</div></div>
-<div class="nc"><div class="val">7 слоёв</div><div class="lbl">контроля качества<br>до потребителя</div></div>
-<div class="nc"><div class="val">510 ГБ</div><div class="lbl">данных HR-домена<br>уже в ДВХ</div></div>
-</div>
-</section>
-
-<!-- ANALOGY -->
-<section id="analogy">
-<h2>Простая аналогия</h2>
-
-<div class="analogy">
-<strong>1С — это кухня ресторана.</strong> Повара (кадровики) готовят блюда (оформляют документы). Если каждый гость будет заходить на кухню и сам брать еду из кастрюль — повара не смогут работать, на кухне хаос, еда не проверена на качество, кто-то возьмёт сырое.
-</div>
-
-<div class="analogy">
-<strong>ДВХ-витрина — это раздача.</strong> Повара готовят, ставят на раздачу. Официант (API/Trino) проверяет, что блюдо готово, красиво оформлено, и несёт нужному гостю. Повара спокойно работают, гости получают проверенную еду.
-</div>
+<p><strong>1С:Предприятие 8</strong> — операционная ERP-система с архитектурой "сервер приложений + СУБД". У нас используются конфигурации ЗУП (кадры, ЗП), ДО (документооборот), УХ (управление холдингом).</p>
 
 <table>
-<tr><th></th><th>Кухня (1С)</th><th>Раздача (ДВХ-витрина)</th></tr>
-<tr><td><strong>Кто работает</strong></td><td>Повара (кадровики)</td><td>Официанты (Trino/API)</td></tr>
-<tr><td><strong>Оптимизирована под</strong></td><td>Готовку (запись данных)</td><td>Подачу (чтение данных)</td></tr>
-<tr><td><strong>Если гость лезет сам</strong></td><td>Хаос, повара стоят, еда сырая</td><td>Невозможно — есть процесс</td></tr>
-<tr><td><strong>Контроль качества</strong></td><td>Нет — бери что видишь</td><td>Проверено перед подачей</td></tr>
-<tr><td><strong>Персонализация</strong></td><td>Нет — все видят всё</td><td>Каждый видит только своё</td></tr>
-</table>
-</section>
-
-<!-- COMPARISON TABLE -->
-<section id="compare">
-<h2>Главная таблица сравнения</h2>
-
-<p>Это ключевая таблица для принятия решения. Каждая строка — это конкретный критерий, по которому прямой доступ проигрывает.</p>
-
-<table>
-<tr><th style="width:22%">Критерий</th><th style="width:39%">&#10060; Прямой доступ к 1С</th><th style="width:39%">&#9989; Через ДВХ-витрину</th></tr>
-<tr>
-<td><strong>Нагрузка на 1С</strong></td>
-<td class="risk-high">Каждый потребитель = запрос в базу. 10 дашбордов = 10 тяжёлых SELECT каждые 5 мин.</td>
-<td class="risk-low">Ноль. 1С пушит CDC-события, потребители читают из отдельного хранилища.</td>
-</tr>
-<tr>
-<td><strong>Скорость ответа</strong></td>
-<td class="risk-high">Непредсказуемая. Зависит от того, что делают кадровики. В конце месяца (расчёт ЗП) — таймауты.</td>
-<td class="risk-low">&lt;2 секунды на 10 млн строк. Стабильно, независимо от нагрузки на 1С.</td>
-</tr>
-<tr>
-<td><strong>Масштабирование</strong></td>
-<td class="risk-high">Только вертикальное (купить сервер мощнее). Дорого, потолок есть.</td>
-<td class="risk-low">Горизонтальное. Добавить worker в Trino = обслужить больше потребителей.</td>
-</tr>
-<tr>
-<td><strong>Персонализация (кто что видит)</strong></td>
-<td class="risk-high">Невозможна. Все потребители видят все данные. HR BP видит чужие подразделения.</td>
-<td class="risk-low">Row-Level Security: каждый видит только свой периметр (подразделение, регион).</td>
-</tr>
-<tr>
-<td><strong>Защита ПД (152-ФЗ)</strong></td>
-<td class="risk-high">Нет маскирования. Аналитик видит паспорта, ИНН, адреса всех сотрудников.</td>
-<td class="risk-low">Column-level masking. Паспорт виден только тем, кому положено.</td>
-</tr>
-<tr>
-<td><strong>Контроль качества</strong></td>
-<td class="risk-high">Отсутствует. Ошибка оператора (ЗП = -100) мгновенно на дашборде директора.</td>
-<td class="risk-low">7 уровней проверки (dbt tests). Грязные данные не проходят в витрину.</td>
-</tr>
-<tr>
-<td><strong>Что будет при сбое 1С</strong></td>
-<td class="risk-high">Все потребители лежат. Обновление 1С = 2-4 часа без данных.</td>
-<td class="risk-low">Потребители работают. Данные в Ceph (S3), последний snapshot доступен.</td>
-</tr>
-<tr>
-<td><strong>Аудит (кто читал)</strong></td>
-<td class="risk-high">Нет. Невозможно расследовать утечку.</td>
-<td class="risk-low">Полный query log: кто, когда, какой запрос, сколько строк получил.</td>
-</tr>
-<tr>
-<td><strong>Стоимость нового потребителя</strong></td>
-<td class="risk-high">Каждый пишет свой SQL. 10 потребителей = 10 разных интерпретаций данных.</td>
-<td class="risk-low">Одна витрина, единая логика. Новый потребитель подключается за минуты.</td>
-</tr>
-<tr>
-<td><strong>История данных</strong></td>
-<td class="risk-high">Нет. Данные перезаписываются. Нельзя посмотреть "как было вчера".</td>
-<td class="risk-low">Time-travel (Iceberg snapshots). Можно откатиться на любую дату.</td>
-</tr>
+<tr><th>Параметр</th><th>Значение</th></tr>
+<tr><td>Архитектура</td><td>Кластер серверов приложений 1С + PostgreSQL (единая база)</td></tr>
+<tr><td>Размер базы</td><td>~1.5–2 ТБ на конфигурацию</td></tr>
+<tr><td>Количество таблиц</td><td>2 000+ (генерируются платформой, имена обфусцированы: <code>_Reference123</code>, <code>_InfoRg456</code>)</td></tr>
+<tr><td>Доступ к БД напрямую</td><td>Невозможен — структура зашифрована платформой, имена таблиц/полей нечитаемы без метаданных конфигурации</td></tr>
+<tr><td>Масштабирование</td><td>Только вертикальное. Шардирование БД не поддерживается платформой</td></tr>
+<tr><td>Кластеризация</td><td>Добавление серверов приложений (балансировка сессий). БД остаётся единой точкой</td></tr>
 </table>
 
-<div class="panel panel-info">
-<strong>Единственное, где прямой доступ выигрывает — real-time свежесть.</strong> Но для HR-домена задержка CDC в 1-5 минут абсолютно приемлема. Кадровые решения не принимаются за секунды. Зарплата считается раз в месяц, отчёты — раз в день/неделю.
-</div>
-
-<h3>Визуальное сравнение</h3>
-<div class="compare-grid">
-<div class="compare-card bad">
-<h4>&#10060; Прямой доступ — монолит</h4>
+<h3>Почему нельзя ходить в базу 1С напрямую</h3>
 <ul>
-<li>1С = и кухня, и раздача, и склад</li>
-<li>Все лезут в одну точку</li>
-<li>Нет разделения ответственности</li>
-<li>Нет слоя проверки</li>
-<li>Нет кэша — каждый раз заново</li>
-<li>Падает 1С = падает всё</li>
-<li>Как <strong>монолит</strong> в разработке — всё в одном, ничего не масштабируется</li>
+<li><strong>Обфускация схемы.</strong> Таблицы называются <code>_Reference123</code>, <code>_Document456_VT7</code>. Без метаданных конфигурации невозможно понять, что где лежит.</li>
+<li><strong>Единая БД без шардирования.</strong> PostgreSQL под 1С — один инстанс, 1.5-2 ТБ. Нельзя разнести нагрузку по шардам.</li>
+<li><strong>Кластер 1С ≠ кластер БД.</strong> Можно добавить серверы приложений для балансировки пользовательских сессий, но база остаётся единой точкой отказа и единым bottleneck для I/O.</li>
+<li><strong>OLTP-оптимизация.</strong> Индексы, блокировки, WAL — всё настроено под короткие транзакции (провести документ, записать регистр). Аналитические запросы с full scan конкурируют за те же ресурсы.</li>
 </ul>
-</div>
-<div class="compare-card good">
-<h4>&#9989; Через ДВХ — микросервисный подход</h4>
-<ul>
-<li>1С делает своё дело (OLTP)</li>
-<li>ДВХ делает своё дело (OLAP)</li>
-<li>Чёткое разделение ответственности</li>
-<li>Данные проверены до потребителя</li>
-<li>Columnar storage = быстрое чтение</li>
-<li>Падает 1С = потребители не замечают</li>
-<li>Как <strong>микросервисы</strong> — каждый компонент отвечает за своё</li>
-</ul>
-</div>
-</div>
-</section>
 
-<!-- RISK TABLE -->
-<section id="risks">
-<h2>Таблица рисков (для менеджера)</h2>
+<!-- ===== 2. СХЕМА ===== -->
+<h2>2. Решение: CDC &#8594; HRDWH &#8594; витрина</h2>
 
-<p>Каждый риск оценён по вероятности и влиянию. Красный = нужно решать сейчас.</p>
-
-<table>
-<tr>
-<th style="width:25%">Риск</th>
-<th style="width:10%">Вероятность</th>
-<th style="width:10%">Влияние</th>
-<th style="width:27%">Что случится</th>
-<th style="width:28%">Как решаем (ДВХ)</th>
-</tr>
-<tr>
-<td><strong>1С тормозит</strong><br><span style="font-size:11px;color:var(--muted)">Аналитика забирает ресурсы у кадровиков</span></td>
-<td class="risk-high">Высокая</td>
-<td class="risk-high">Критичное</td>
-<td>Кадровики не могут оформить приём. Бизнес стоит. Жалобы от HR BP.</td>
-<td>CDC push: 1С только пишет события. Ноль чтения от потребителей.</td>
-</tr>
-<tr>
-<td><strong>Блокировки в базе</strong><br><span style="font-size:11px;color:var(--muted)">SELECT блокирует INSERT</span></td>
-<td class="risk-high">Высокая</td>
-<td class="risk-high">Критичное</td>
-<td>Deadlock. Транзакция откатывается. Данные теряются или дублируются.</td>
-<td>Потребители читают из Trino. 1С не знает об их существовании.</td>
-</tr>
-<tr>
-<td><strong>Не масштабируется</strong><br><span style="font-size:11px;color:var(--muted)">+1 потребитель = +нагрузка</span></td>
-<td class="risk-high">Высокая</td>
-<td class="risk-med">Высокое</td>
-<td>Каждый новый дашборд ухудшает ситуацию для всех. Линейный рост боли.</td>
-<td>Trino: 10 или 100 потребителей, нагрузка на 1С не меняется.</td>
-</tr>
-<tr>
-<td><strong>Грязные данные у потребителей</strong><br><span style="font-size:11px;color:var(--muted)">Нет проверки между 1С и дашбордом</span></td>
-<td class="risk-high">Высокая</td>
-<td class="risk-high">Критичное</td>
-<td>Ошибка оператора мгновенно на дашборде. Неверные решения по ЗП/грейдам.</td>
-<td>7 DQ-проверок. Circuit Breaker: брак не проходит в витрину.</td>
-</tr>
-<tr>
-<td><strong>Утечка ПД (152-ФЗ)</strong><br><span style="font-size:11px;color:var(--muted)">Нет маскирования в 1С</span></td>
-<td class="risk-med">Средняя</td>
-<td class="risk-high">Критичное</td>
-<td>Аналитик видит паспорта всех. Штрафы, репутация, увольнения.</td>
-<td>Маскирование + RLS. Паспорт виден только кадровику.</td>
-</tr>
-<tr>
-<td><strong>1С упала = всё упало</strong><br><span style="font-size:11px;color:var(--muted)">Single Point of Failure</span></td>
-<td class="risk-med">Средняя</td>
-<td class="risk-high">Критичное</td>
-<td>Обновление, патч, сбой — все дашборды и сервисы лежат 2-4 часа.</td>
-<td>Данные в Ceph. Потребители работают даже при недоступности 1С.</td>
-</tr>
-<tr>
-<td><strong>Ошибка мгновенно везде</strong><br><span style="font-size:11px;color:var(--muted)">Нет буфера между источником и потребителем</span></td>
-<td class="risk-med">Средняя</td>
-<td class="risk-med">Высокое</td>
-<td>Оператор ввёл ЗП = -100. Через секунду это на дашборде директора.</td>
-<td>Circuit Breaker: аномалия задерживается, владелец уведомлён.</td>
-</tr>
-<tr>
-<td><strong>Нет аудита</strong><br><span style="font-size:11px;color:var(--muted)">Кто читал — неизвестно</span></td>
-<td class="risk-med">Средняя</td>
-<td class="risk-med">Высокое</td>
-<td>Утечка данных — невозможно расследовать. Нет compliance.</td>
-<td>Query log: кто, когда, что запрашивал. Полная прозрачность.</td>
-</tr>
-<tr>
-<td><strong>Нет персонализации</strong><br><span style="font-size:11px;color:var(--muted)">Все видят всё</span></td>
-<td class="risk-high">Высокая</td>
-<td class="risk-med">Высокое</td>
-<td>HR BP видит данные чужого подразделения. Нарушение принципа need-to-know.</td>
-<td>Row-Level Security: видишь только свой периметр.</td>
-</tr>
-<tr>
-<td><strong>Дублирование логики</strong><br><span style="font-size:11px;color:var(--muted)">Каждый пишет свой SQL</span></td>
-<td class="risk-high">Высокая</td>
-<td class="risk-med">Высокое</td>
-<td>10 потребителей считают headcount по-разному. Конфликт цифр на совещании.</td>
-<td>Одна витрина = одна правда. Все считают одинаково.</td>
-</tr>
-</table>
-
-<div class="panel panel-warning">
-<strong>Итого:</strong> 7 из 10 рисков — высокая вероятность. 6 из 10 — критичное влияние. Это не теоретические риски, это то, что происходит прямо сейчас при каждом прямом обращении к 1С.
-</div>
-</section>
-
-<!-- BUSINESS SCENARIOS -->
-<section id="scenarios">
-<h2>Бизнес-сценарии: что происходит в реальности</h2>
-
-<table>
-<tr><th style="width:25%">Ситуация</th><th style="width:37%">При прямом доступе к 1С</th><th style="width:38%">При ДВХ-витрине</th></tr>
-<tr>
-<td><strong>Конец месяца: расчёт ЗП</strong></td>
-<td>1С под максимальной нагрузкой. Аналитики параллельно тянут отчёты. Результат: таймауты, ЗП задерживается на часы, кадровики в панике.</td>
-<td>Аналитики читают из Trino. 1С спокойно считает ЗП. Никто никому не мешает.</td>
-</tr>
-<tr>
-<td><strong>Новый дашборд для директора</strong></td>
-<td>+1 тяжёлый запрос каждые 5 минут. Кадровики: "опять всё тормозит". IT: "ничего не можем сделать".</td>
-<td>Дашборд подключается к витрине. 1С не знает о его существовании. Подключение за 30 минут.</td>
-</tr>
-<tr>
-<td><strong>Плановое обновление 1С</strong></td>
-<td>Все потребители лежат 2-4 часа. Менеджеры без данных. Решения откладываются.</td>
-<td>Потребители работают с последним snapshot. Обновление прозрачно для бизнеса.</td>
-</tr>
-<tr>
-<td><strong>Аудит ИБ: "кто имеет доступ к ПД?"</strong></td>
-<td>"Все, кто знают connection string". Нет логов. Аудитор в шоке.</td>
-<td>Роли в Trino, query log, маскирование. Аудитор доволен.</td>
-</tr>
-<tr>
-<td><strong>Ошибка в данных: "откуда это?"</strong></td>
-<td>Расследование на неделю. Непонятно, кто ввёл, когда, в какой системе.</td>
-<td>Lineage: от ошибки до источника за 2 клика. Time-travel: "как было вчера".</td>
-</tr>
-</table>
-</section>
-
-<!-- SOLUTION -->
-<section id="solution">
-<h2>Как правильно: архитектура через ДВХ</h2>
-
-<div class="panel panel-success">
-<strong>Принцип:</strong> 1С — только пишет (OLTP). ДВХ — только отдаёт (OLAP). Потребители никогда не ходят в 1С напрямую. Это стандарт для enterprise-компаний.
-</div>
-
-<h3>Путь данных от 1С до потребителя</h3>
-
-<table>
-<tr><th>#</th><th>Слой</th><th>Что происходит</th><th>Аналогия</th></tr>
-<tr><td>1</td><td><strong>1С (источник)</strong></td><td>Кадровик вносит данные. 1С генерирует CDC-событие и пушит в Kafka.</td><td>Повар готовит блюдо</td></tr>
-<tr><td>2</td><td><strong>Kafka (транспорт)</strong></td><td>Буфер. Гарантирует доставку. Если ДВХ временно недоступен — данные не потеряются.</td><td>Конвейерная лента на кухне</td></tr>
-<tr><td>3</td><td><strong>RAW (сырой слой)</strong></td><td>Данные as is. Ничего не меняем. Точка пересчёта если что-то пошло не так.</td><td>Чёрный ящик самолёта</td></tr>
-<tr><td>4</td><td><strong>ODS (операционный)</strong></td><td>Нормализация, типизация, единый нейминг. Данные из разных систем приведены к общему виду.</td><td>Сортировка продуктов на складе</td></tr>
-<tr><td>5</td><td><strong>DDS (детальный)</strong></td><td>История изменений (SCD2). Можно посмотреть состояние на любую дату.</td><td>Нотариальный архив</td></tr>
-<tr><td>6</td><td><strong>DQ-проверки</strong></td><td>7 измерений качества. Брак уходит в карантин. Чистые данные — в витрину.</td><td>ОТК на заводе</td></tr>
-<tr><td>7</td><td><strong>Витрина (EMART/IMART)</strong></td><td>Готовые данные для потребителей. RLS, маскирование, оптимизация под чтение.</td><td>Раздача в ресторане</td></tr>
-</table>
-
-<div class="panel panel-info">
-<strong>Наш ДВХ уже содержит 510 ГБ данных HR-домена</strong> в 7 слоях (raw, ods, dds, emart, imart, dict, rep). Инфраструктура работает. Вопрос только в том, чтобы перевести оставшихся потребителей с прямого доступа на витрины.
-</div>
-</section>
-
-<!-- FLOW DIAGRAMS -->
-<section id="flow">
-<h2>Схема: как это выглядит</h2>
-
-<h3>&#10060; Антипаттерн: все лезут в 1С</h3>
-<div class="flow-diagram">
-<svg viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg" style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
-  <defs><marker id="arr" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#de350b"/></marker></defs>
-  <rect x="270" y="60" width="160" height="80" rx="8" fill="#ffebe6" stroke="#de350b" stroke-width="2"/>
-  <text x="350" y="90" text-anchor="middle" font-size="14" font-weight="700" fill="#de350b">1С:ЗУП</text>
-  <text x="350" y="108" text-anchor="middle" font-size="10" fill="#6b778c">OLTP + аналитика + API</text>
-  <text x="350" y="126" text-anchor="middle" font-size="11" fill="#de350b">&#9888; перегрузка</text>
-  <rect x="10" y="10" width="100" height="32" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="60" y="30" text-anchor="middle" font-size="10" fill="#172b4d">Redash</text>
-  <rect x="10" y="55" width="100" height="32" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="60" y="75" text-anchor="middle" font-size="10" fill="#172b4d">Сервис A</text>
-  <rect x="10" y="100" width="100" height="32" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="60" y="120" text-anchor="middle" font-size="10" fill="#172b4d">Сервис B</text>
-  <rect x="10" y="145" width="100" height="32" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="60" y="165" text-anchor="middle" font-size="10" fill="#172b4d">Дашборд CEO</text>
-  <rect x="590" y="10" width="100" height="32" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="640" y="30" text-anchor="middle" font-size="10" fill="#172b4d">HR BP</text>
-  <rect x="590" y="55" width="100" height="32" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="640" y="75" text-anchor="middle" font-size="10" fill="#172b4d">C&amp;B</text>
-  <rect x="590" y="100" width="100" height="32" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="640" y="120" text-anchor="middle" font-size="10" fill="#172b4d">Merit</text>
-  <rect x="590" y="145" width="100" height="32" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="640" y="165" text-anchor="middle" font-size="10" fill="#172b4d">ФОТ</text>
-  <line x1="110" y1="26" x2="270" y2="80" stroke="#de350b" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="110" y1="71" x2="270" y2="90" stroke="#de350b" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="110" y1="116" x2="270" y2="100" stroke="#de350b" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="110" y1="161" x2="270" y2="115" stroke="#de350b" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="590" y1="26" x2="430" y2="80" stroke="#de350b" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="590" y1="71" x2="430" y2="90" stroke="#de350b" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="590" y1="116" x2="430" y2="100" stroke="#de350b" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="590" y1="161" x2="430" y2="115" stroke="#de350b" stroke-width="1.5" marker-end="url(#arr)"/>
-</svg>
-</div>
-
-<h3>&#9989; Целевой паттерн: CDC &#8594; ДВХ &#8594; витрина</h3>
-<div class="flow-diagram">
-<svg viewBox="0 0 750 220" xmlns="http://www.w3.org/2000/svg" style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+<div class="flow">
+<svg viewBox="0 0 780 140" xmlns="http://www.w3.org/2000/svg" style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
   <defs>
-    <marker id="arrg" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#00875a"/></marker>
-    <marker id="arrb" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#0052cc"/></marker>
+    <marker id="a" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="#0052cc"/></marker>
+    <marker id="ag" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="#00875a"/></marker>
   </defs>
-  <rect x="10" y="70" width="110" height="80" rx="8" fill="#e3fcef" stroke="#00875a" stroke-width="2"/>
-  <text x="65" y="98" text-anchor="middle" font-size="12" font-weight="700" fill="#00875a">1С:ЗУП</text>
-  <text x="65" y="114" text-anchor="middle" font-size="9" fill="#6b778c">Только OLTP</text>
-  <text x="65" y="130" text-anchor="middle" font-size="9" fill="#00875a">&#10003; свободен</text>
-  <rect x="160" y="88" width="80" height="44" rx="6" fill="#deebff" stroke="#0052cc"/>
-  <text x="200" y="114" text-anchor="middle" font-size="11" font-weight="600" fill="#0052cc">Kafka</text>
-  <rect x="275" y="78" width="100" height="64" rx="6" fill="#eae6ff" stroke="#6554c0"/>
-  <text x="325" y="102" text-anchor="middle" font-size="10" font-weight="600" fill="#6554c0">Airflow + dbt</text>
-  <text x="325" y="118" text-anchor="middle" font-size="9" fill="#6b778c">DQ-проверки</text>
-  <text x="325" y="132" text-anchor="middle" font-size="9" fill="#6b778c">7 измерений</text>
-  <rect x="410" y="70" width="130" height="80" rx="8" fill="#deebff" stroke="#0052cc" stroke-width="2"/>
-  <text x="475" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#0052cc">&#128230; Витрина</text>
-  <text x="475" y="112" text-anchor="middle" font-size="9" fill="#6b778c">Trino + Iceberg</text>
-  <text x="475" y="128" text-anchor="middle" font-size="9" fill="#0052cc">RLS + masking</text>
-  <text x="475" y="142" text-anchor="middle" font-size="9" fill="#6b778c">510 GB</text>
-  <rect x="590" y="10" width="110" height="28" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="645" y="28" text-anchor="middle" font-size="10" fill="#172b4d">Redash</text>
-  <rect x="590" y="46" width="110" height="28" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="645" y="64" text-anchor="middle" font-size="10" fill="#172b4d">Микросервисы</text>
-  <rect x="590" y="82" width="110" height="28" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="645" y="100" text-anchor="middle" font-size="10" fill="#172b4d">HR BP</text>
-  <rect x="590" y="118" width="110" height="28" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="645" y="136" text-anchor="middle" font-size="10" fill="#172b4d">C&amp;B / Merit</text>
-  <rect x="590" y="154" width="110" height="28" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="645" y="172" text-anchor="middle" font-size="10" fill="#172b4d">ФОТ / CEO</text>
-  <rect x="590" y="190" width="110" height="28" rx="4" fill="#f4f5f7" stroke="#dfe1e6"/><text x="645" y="208" text-anchor="middle" font-size="10" fill="#172b4d">MCP / AI-агенты</text>
-  <line x1="120" y1="110" x2="160" y2="110" stroke="#00875a" stroke-width="2" marker-end="url(#arrg)"/>
-  <text x="140" y="102" text-anchor="middle" font-size="8" fill="#00875a">CDC</text>
-  <line x1="240" y1="110" x2="275" y2="110" stroke="#0052cc" stroke-width="1.5" marker-end="url(#arrb)"/>
-  <line x1="375" y1="110" x2="410" y2="110" stroke="#0052cc" stroke-width="1.5" marker-end="url(#arrb)"/>
-  <line x1="540" y1="90" x2="590" y2="24" stroke="#0052cc" stroke-width="1" marker-end="url(#arrb)"/>
-  <line x1="540" y1="95" x2="590" y2="60" stroke="#0052cc" stroke-width="1" marker-end="url(#arrb)"/>
-  <line x1="540" y1="100" x2="590" y2="96" stroke="#0052cc" stroke-width="1" marker-end="url(#arrb)"/>
-  <line x1="540" y1="115" x2="590" y2="132" stroke="#0052cc" stroke-width="1" marker-end="url(#arrb)"/>
-  <line x1="540" y1="120" x2="590" y2="168" stroke="#0052cc" stroke-width="1" marker-end="url(#arrb)"/>
-  <line x1="540" y1="130" x2="590" y2="204" stroke="#0052cc" stroke-width="1" marker-end="url(#arrb)"/>
+  <!-- 1C -->
+  <rect x="0" y="35" width="100" height="70" rx="6" fill="#f4f5f7" stroke="#6b778c" stroke-width="1.5"/>
+  <text x="50" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#172b4d">1С:ЗУП</text>
+  <text x="50" y="76" text-anchor="middle" font-size="9" fill="#6b778c">PG 1.5-2 TB</text>
+  <text x="50" y="90" text-anchor="middle" font-size="9" fill="#6b778c">2000+ таблиц</text>
+  <!-- Arrow 1C -> Kafka -->
+  <line x1="100" y1="70" x2="150" y2="70" stroke="#00875a" stroke-width="2" marker-end="url(#ag)"/>
+  <text x="125" y="62" text-anchor="middle" font-size="8" fill="#00875a">CDC push</text>
+  <!-- Kafka -->
+  <rect x="155" y="45" width="80" height="50" rx="5" fill="#deebff" stroke="#0052cc"/>
+  <text x="195" y="74" text-anchor="middle" font-size="11" font-weight="600" fill="#0052cc">Kafka</text>
+  <!-- Arrow Kafka -> Airflow -->
+  <line x1="235" y1="70" x2="275" y2="70" stroke="#0052cc" stroke-width="1.5" marker-end="url(#a)"/>
+  <!-- Airflow -->
+  <rect x="280" y="40" width="110" height="60" rx="5" fill="#eae6ff" stroke="#6554c0"/>
+  <text x="335" y="64" text-anchor="middle" font-size="10" font-weight="600" fill="#6554c0">Airflow + dbt</text>
+  <text x="335" y="80" text-anchor="middle" font-size="9" fill="#6b778c">DQ-проверки</text>
+  <text x="335" y="92" text-anchor="middle" font-size="9" fill="#6b778c">WAP-паттерн</text>
+  <!-- Arrow Airflow -> DWH -->
+  <line x1="390" y1="70" x2="430" y2="70" stroke="#0052cc" stroke-width="1.5" marker-end="url(#a)"/>
+  <!-- DWH -->
+  <rect x="435" y="30" width="130" height="80" rx="6" fill="#deebff" stroke="#0052cc" stroke-width="2"/>
+  <text x="500" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#0052cc">HRDWH</text>
+  <text x="500" y="70" text-anchor="middle" font-size="9" fill="#6b778c">Trino + Iceberg + Ceph</text>
+  <text x="500" y="84" text-anchor="middle" font-size="9" fill="#0052cc">510 GB, 7 слоёв</text>
+  <text x="500" y="98" text-anchor="middle" font-size="9" fill="#6b778c">RLS + masking</text>
+  <!-- Arrow DWH -> Consumers -->
+  <line x1="565" y1="55" x2="620" y2="30" stroke="#0052cc" stroke-width="1" marker-end="url(#a)"/>
+  <line x1="565" y1="65" x2="620" y2="60" stroke="#0052cc" stroke-width="1" marker-end="url(#a)"/>
+  <line x1="565" y1="75" x2="620" y2="90" stroke="#0052cc" stroke-width="1" marker-end="url(#a)"/>
+  <line x1="565" y1="85" x2="620" y2="120" stroke="#0052cc" stroke-width="1" marker-end="url(#a)"/>
+  <!-- Consumers -->
+  <rect x="625" y="15" width="90" height="24" rx="3" fill="#f4f5f7" stroke="#dfe1e6"/><text x="670" y="31" text-anchor="middle" font-size="9" fill="#172b4d">Redash</text>
+  <rect x="625" y="48" width="90" height="24" rx="3" fill="#f4f5f7" stroke="#dfe1e6"/><text x="670" y="64" text-anchor="middle" font-size="9" fill="#172b4d">Микросервисы</text>
+  <rect x="625" y="81" width="90" height="24" rx="3" fill="#f4f5f7" stroke="#dfe1e6"/><text x="670" y="97" text-anchor="middle" font-size="9" fill="#172b4d">MCP / AI</text>
+  <rect x="625" y="114" width="90" height="24" rx="3" fill="#f4f5f7" stroke="#dfe1e6"/><text x="670" y="130" text-anchor="middle" font-size="9" fill="#172b4d">HR BP / C&amp;B</text>
+  <!-- Label -->
+  <text x="50" y="125" text-anchor="middle" font-size="8" fill="#de350b">0 read от потребителей</text>
 </svg>
 </div>
-</section>
 
-<!-- SPEED -->
-<section id="speed">
-<h2>Скорость: реальные замеры</h2>
+<p><strong>Принцип:</strong> 1С генерирует CDC-события (push). Потребители читают из витрины HRDWH. Прямого доступа к базе 1С нет ни у кого, кроме самой платформы 1С.</p>
 
-<p>Замеры на реальном стеке (MacBook Pro M3 Pro, Docker, Trino single node). В проде с 3 worker-ами будет ещё быстрее.</p>
+<!-- ===== 3. СРАВНЕНИЕ ===== -->
+<h2>3. Сравнение: прямой доступ vs ДВХ-витрина</h2>
 
 <table>
-<tr><th>Операция</th><th>50 строк (POC)</th><th>1M строк</th><th>10M строк</th></tr>
-<tr><td><strong>11 DQ-проверок</strong> (один аналитический запрос)</td><td>&lt;0.3 сек</td><td style="color:var(--green);font-weight:600">0.9 сек</td><td style="color:var(--green);font-weight:600">1.7 сек</td></tr>
-<tr><td><strong>SELECT с фильтром</strong> (WHERE + AND)</td><td>&lt;0.2 сек</td><td style="color:var(--green);font-weight:600">0.9 сек</td><td style="color:var(--green);font-weight:600">1.0 сек</td></tr>
-<tr><td><strong>INSERT в Iceberg</strong> (запись Parquet)</td><td>&lt;0.5 сек</td><td style="color:var(--green);font-weight:600">3.7 сек</td><td style="color:var(--green);font-weight:600">10.6 сек</td></tr>
+<tr><th style="width:24%">Критерий</th><th style="width:38%">&#10060; Прямой read в 1С</th><th style="width:38%">&#9989; Через HRDWH</th></tr>
+<tr><td><strong>Возможность доступа</strong></td><td class="r">Невозможен — схема обфусцирована, таблицы нечитаемы</td><td class="g">Витрина с понятной схемой, документированная</td></tr>
+<tr><td><strong>Нагрузка на источник</strong></td><td class="r">Каждый запрос = I/O на PG 1.5 ТБ</td><td class="g">Ноль. CDC push, 1С не знает о потребителях</td></tr>
+<tr><td><strong>Скорость ответа</strong></td><td class="r">Непредсказуемая. Full scan 2000+ таблиц</td><td class="g">&lt;2 сек на 10M строк (Trino columnar)</td></tr>
+<tr><td><strong>Масштабирование</strong></td><td class="r">Нет шардирования. Единая БД. Только вертикально</td><td class="g">Горизонтально: +worker в Trino</td></tr>
+<tr><td><strong>Кластеризация</strong></td><td class="r">Только серверы приложений. БД = единый bottleneck</td><td class="g">Trino кластер + Ceph distributed storage</td></tr>
+<tr><td><strong>Контроль качества</strong></td><td class="r">Нет. Данные as-is из операционной системы</td><td class="g">7 DQ-измерений, Circuit Breaker, карантин</td></tr>
+<tr><td><strong>Персонализация</strong></td><td class="r">Невозможна на уровне PG под 1С</td><td class="g">Row-Level Security в Trino</td></tr>
+<tr><td><strong>Маскирование ПД</strong></td><td class="r">Нет</td><td class="g">Column-level masking</td></tr>
+<tr><td><strong>Аудит</strong></td><td class="r">Только журнал регистрации 1С (не SQL-уровень)</td><td class="g">Query log: кто, когда, что запросил</td></tr>
+<tr><td><strong>При сбое источника</strong></td><td class="r">Все потребители лежат</td><td class="g">Данные в Ceph, потребители работают</td></tr>
+<tr><td><strong>Свежесть</strong></td><td class="o">Real-time (если бы был доступ)</td><td class="g">Near real-time: CDC lag 1-5 мин</td></tr>
+<tr><td><strong>MCP/AI-агенты</strong></td><td class="r">Невозможно подключить к обфусцированной схеме</td><td class="g">Стандартный SQL, понятная схема, RLS</td></tr>
+</table>
+
+<!-- ===== 4. ЗАМЕРЫ СКОРОСТИ ===== -->
+<h2>4. Замеры скорости (реальные)</h2>
+
+<p>Стек: Trino 440 (single node) + Iceberg + MinIO. MacBook Pro M3 Pro, Docker. В проде с 3 worker-ами — быстрее.</p>
+
+<table>
+<tr><th>Операция</th><th>1M строк</th><th>10M строк</th></tr>
+<tr><td><strong>11 DQ-проверок</strong> (один аналитический запрос)</td><td class="g">0.9 сек</td><td class="g">1.7 сек</td></tr>
+<tr><td><strong>SELECT с фильтром</strong> (WHERE + AND, 3 условия)</td><td class="g">0.9 сек</td><td class="g">1.0 сек</td></tr>
+<tr><td><strong>INSERT</strong> (генерация + запись Parquet)</td><td class="g">3.7 сек</td><td class="g">10.6 сек</td></tr>
 </table>
 
 <div class="panel panel-info">
-<strong>Что это значит для бизнеса:</strong> Дашборд, который раньше ждал ответа от 1С 30-60 секунд (и мог получить таймаут), теперь получает данные из витрины за 1-2 секунды. Стабильно. Всегда. Независимо от того, что происходит в 1С.
+<strong>Для сравнения с 1С:</strong> Аналогичный аналитический запрос (JOIN 3 таблицы + агрегация) в 1С на базе 1.5 ТБ занимает 30-120 секунд в зависимости от текущей нагрузки. В конце месяца (расчёт ЗП) — таймауты. Реализовать контур DQ-проверок внутри 1С невозможно: платформа не предоставляет инструментов для автоматизированного тестирования данных на уровне SQL.
 </div>
 
-<h3>Сравнение скорости</h3>
-<table>
-<tr><th>Сценарий</th><th>Прямой доступ к 1С</th><th>Витрина (Trino)</th></tr>
-<tr><td>Простой SELECT (1 таблица)</td><td>2-5 сек (если 1С свободна)</td><td class="risk-low">&lt;1 сек</td></tr>
-<tr><td>JOIN 3 таблицы + агрегация</td><td>15-60 сек (зависит от нагрузки)</td><td class="risk-low">1-2 сек</td></tr>
-<tr><td>Тот же запрос в конце месяца</td><td class="risk-high">Таймаут / 2-5 минут</td><td class="risk-low">1-2 сек (не зависит от 1С)</td></tr>
-<tr><td>10 потребителей одновременно</td><td class="risk-high">Деградация для всех</td><td class="risk-low">Каждый получает ответ за 1-2 сек</td></tr>
-</table>
-</section>
+<p><strong>Почему DQ-проверки нельзя сделать в 1С:</strong></p>
+<ul>
+<li>Нет инструмента типа dbt/Great Expectations внутри платформы</li>
+<li>Нет возможности запускать произвольный SQL по расписанию без нагрузки на рабочую базу</li>
+<li>Нет механизма карантина (изоляции брака)</li>
+<li>Нет профилирования данных и anomaly detection</li>
+<li>Любая проверка = дополнительная нагрузка на единственную БД</li>
+</ul>
 
-<!-- MCP -->
-<section id="mcp">
-<h2>Почему MCP хорошо подключается к витрине</h2>
-
-<p><strong>MCP (Model Context Protocol)</strong> — это способ подключить AI-агентов к данным. Почему витрина идеальна для MCP, а прямой доступ к 1С — нет:</p>
+<!-- ===== 5. ТАБЛИЦА РИСКОВ ===== -->
+<h2>5. Риски прямой read-нагрузки</h2>
 
 <table>
-<tr><th>Критерий</th><th>MCP &#8594; 1С напрямую</th><th>MCP &#8594; Витрина (Trino)</th></tr>
-<tr>
-<td><strong>Безопасность</strong></td>
-<td class="risk-high">AI-агент получает доступ ко всей базе 1С. Паспорта, ЗП, ИНН — всё открыто.</td>
-<td class="risk-low">RLS + маскирование. Агент видит только то, что разрешено его роли.</td>
-</tr>
-<tr>
-<td><strong>Нагрузка</strong></td>
-<td class="risk-high">AI генерирует много запросов (итерации, уточнения). Каждый — удар по 1С.</td>
-<td class="risk-low">Запросы идут в Trino. 1С не затронута.</td>
-</tr>
-<tr>
-<td><strong>Скорость ответа</strong></td>
-<td class="risk-high">1С не оптимизирована под аналитику. Агент ждёт, пользователь ждёт.</td>
-<td class="risk-low">Columnar storage. Ответ за секунды. Агент работает быстро.</td>
-</tr>
-<tr>
-<td><strong>Качество данных</strong></td>
-<td class="risk-high">Агент может получить грязные данные и дать неверный ответ.</td>
-<td class="risk-low">Данные проверены. Агент работает с чистой витриной.</td>
-</tr>
-<tr>
-<td><strong>Аудит</strong></td>
-<td class="risk-high">Непонятно, что агент запрашивал и получал.</td>
-<td class="risk-low">Полный query log. Видно каждый запрос агента.</td>
-</tr>
+<tr><th>Риск</th><th>Вероятность</th><th>Влияние</th><th>Митигация (HRDWH)</th></tr>
+<tr><td><strong>Деградация 1С</strong> — аналитика забирает I/O у операционных процессов</td><td class="r">Высокая</td><td class="r">Критичное</td><td>CDC push. Ноль read от потребителей</td></tr>
+<tr><td><strong>Невозможность масштабирования</strong> — нет шардирования, единая БД 1.5 ТБ</td><td class="r">Высокая</td><td class="r">Критичное</td><td>Trino: горизонтальное масштабирование</td></tr>
+<tr><td><strong>Грязные данные у потребителей</strong> — нет слоя проверки между 1С и дашбордом</td><td class="r">Высокая</td><td class="r">Критичное</td><td>WAP + Circuit Breaker + 7 DQ-измерений</td></tr>
+<tr><td><strong>Single Point of Failure</strong> — сбой/обновление 1С = все без данных</td><td class="o">Средняя</td><td class="r">Критичное</td><td>Данные в Ceph. Потребители автономны</td></tr>
+<tr><td><strong>Нарушение 152-ФЗ</strong> — нет маскирования ПД на уровне 1С</td><td class="o">Средняя</td><td class="r">Критичное</td><td>Column masking + RLS в Trino</td></tr>
+<tr><td><strong>Нет персонализации</strong> — все видят все данные</td><td class="r">Высокая</td><td class="o">Высокое</td><td>Row-Level Security по оргструктуре</td></tr>
+<tr><td><strong>Нет аудита</strong> — невозможно расследовать утечку</td><td class="o">Средняя</td><td class="o">Высокое</td><td>Trino query log</td></tr>
+<tr><td><strong>Дублирование логики</strong> — каждый потребитель интерпретирует данные по-своему</td><td class="r">Высокая</td><td class="o">Высокое</td><td>Единая витрина = единая правда</td></tr>
 </table>
 
-<div class="analogy">
-<strong>Аналогия с бэкенд-сервисами:</strong> Почему микросервисы не ходят напрямую в базу другого сервиса? Потому что это нарушает инкапсуляцию, создаёт связанность, и при изменении схемы всё ломается. Вместо этого — API. Витрина в ДВХ — это тот же "API для данных": стабильный контракт, версионирование, контроль доступа.
-</div>
-
-<h3>Почему 1С — это "жирный монолит" для данных</h3>
+<!-- ===== 6. MCP ===== -->
+<h2>6. Почему MCP подключается к витрине, а не к 1С</h2>
 
 <table>
-<tr><th>Свойство монолита</th><th>Как это проявляется в 1С</th><th>Как решает ДВХ</th></tr>
-<tr><td>Всё в одном месте</td><td>Запись, чтение, бизнес-логика, отчёты — всё в одной базе</td><td>Разделение: 1С пишет, ДВХ читает, dbt проверяет</td></tr>
-<tr><td>Не масштабируется</td><td>Только вертикально (дороже сервер)</td><td>Горизонтально (добавить worker)</td></tr>
-<tr><td>Один сбой = всё лежит</td><td>Обновление 1С = нет данных для всех</td><td>Компоненты независимы</td></tr>
-<tr><td>Изменение ломает всех</td><td>Поменяли схему в 1С = сломались все потребители</td><td>Data Contract: схема зафиксирована</td></tr>
-<tr><td>Нет разделения ответственности</td><td>Кадровик и дашборд конкурируют за ресурсы</td><td>Каждый компонент делает своё</td></tr>
-</table>
-</section>
-
-<!-- DQ -->
-<section id="dq">
-<h2>Контроль качества: что проверяем</h2>
-
-<p>При прямом доступе к 1С данные идут к потребителю без проверки. При подходе через ДВХ — каждая запись проходит 7 измерений качества перед публикацией в витрину.</p>
-
-<table>
-<tr><th>Измерение</th><th>Что проверяем</th><th>Пример</th><th>Что будет без проверки</th></tr>
-<tr><td><strong>Accuracy</strong><br>(точность)</td><td>Формат соответствует эталону</td><td>Паспорт: <code>1234 567890</code></td><td>На дашборде "паспорт: абвгд"</td></tr>
-<tr><td><strong>Validity</strong><br>(допустимость)</td><td>Значение в допустимом диапазоне</td><td>Зарплата &gt; 0</td><td>ЗП = -100 в отчёте для директора</td></tr>
-<tr><td><strong>Completeness</strong><br>(полнота)</td><td>Обязательные поля заполнены</td><td>ФИО IS NOT NULL</td><td>Пустые строки в headcount</td></tr>
-<tr><td><strong>Uniqueness</strong><br>(уникальность)</td><td>Нет дубликатов по ключу</td><td>employee_id UNIQUE</td><td>Один сотрудник считается дважды</td></tr>
-<tr><td><strong>Timeliness</strong><br>(свежесть)</td><td>Данные актуальны</td><td>loaded_at &lt; 24h</td><td>Решения на основе вчерашних данных</td></tr>
-<tr><td><strong>Consistency</strong><br>(согласованность)</td><td>Ссылочная целостность</td><td>employee_id EXISTS</td><td>Сирота: запись без сотрудника</td></tr>
-<tr><td><strong>Accessibility</strong><br>(доступность)</td><td>Данные физически доступны</td><td>SELECT без ошибок</td><td>Дашборд показывает "нет данных"</td></tr>
+<tr><th>Критерий</th><th>MCP &#8594; 1С</th><th>MCP &#8594; HRDWH витрина</th></tr>
+<tr><td><strong>Возможность</strong></td><td class="r">Невозможно — схема обфусцирована</td><td class="g">Стандартный SQL, документированная схема</td></tr>
+<tr><td><strong>Безопасность</strong></td><td class="r">Доступ ко всей БД 1.5 ТБ</td><td class="g">RLS + masking. Агент видит только разрешённое</td></tr>
+<tr><td><strong>Нагрузка</strong></td><td class="r">AI генерирует десятки запросов — каждый в единую БД</td><td class="g">Запросы в Trino. 1С не затронута</td></tr>
+<tr><td><strong>Качество ответа</strong></td><td class="r">Сырые операционные данные без проверки</td><td class="g">Проверенные данные из витрины</td></tr>
+<tr><td><strong>Аудит</strong></td><td class="r">Нет контроля что агент запрашивал</td><td class="g">Полный query log</td></tr>
 </table>
 
 <div class="panel panel-success">
-<strong>Паттерн WAP (Write-Audit-Publish):</strong> Данные сначала пишутся в staging, проходят все 7 проверок, и только чистые публикуются в витрину. Грязные данные уходят в карантин, владелец получает уведомление. Потребитель никогда не видит брак.
+<strong>Витрина для MCP — это как API для микросервисов.</strong> Микросервисы не ходят напрямую в базу другого сервиса (нарушение инкапсуляции, связанность, при изменении схемы всё ломается). Вместо этого — контракт. Витрина HRDWH = data contract для потребителей.
 </div>
 
-<div class="panel panel-info">
-<strong>Circuit Breaker (предохранитель):</strong> Если критическая проверка упала — данные не проходят дальше. Как автомат в электрощитке: при перегрузке цепь размыкается, чтобы не сгорел весь дом. Потребитель лучше увидит вчерашние данные, чем сегодняшний мусор.
-</div>
-</section>
+<!-- ===== 7. DQ ===== -->
+<h2>7. Контроль качества (чего нет в 1С)</h2>
 
-<!-- FOOTER -->
-<section style="margin-top:40px;padding-top:20px;border-top:2px solid var(--border);">
-<h3>Резюме для принятия решения</h3>
+<p>В 1С нет встроенных инструментов для автоматизированного контроля качества данных. В HRDWH реализован полный контур:</p>
+
 <table>
-<tr><th></th><th>Прямой доступ к 1С</th><th>Через ДВХ-витрину</th></tr>
-<tr><td><strong>Для кадровиков</strong></td><td class="risk-high">Тормоза, блокировки, стресс</td><td class="risk-low">Работают спокойно, никто не мешает</td></tr>
-<tr><td><strong>Для аналитиков</strong></td><td class="risk-high">Таймауты, грязные данные, нет RLS</td><td class="risk-low">Быстро, чисто, персонализировано</td></tr>
-<tr><td><strong>Для менеджеров</strong></td><td class="risk-high">Конфликтующие цифры, нет доверия</td><td class="risk-low">Единая правда, аудит, история</td></tr>
-<tr><td><strong>Для ИБ</strong></td><td class="risk-high">Нет контроля, нет маскирования</td><td class="risk-low">RLS, masking, query log</td></tr>
-<tr><td><strong>Для IT</strong></td><td class="risk-high">Монолит, не масштабируется</td><td class="risk-low">Микросервисный подход, горизонтальное масштабирование</td></tr>
+<tr><th>Измерение</th><th>Что проверяем</th><th>Пример</th></tr>
+<tr><td>Accuracy</td><td>Формат соответствует эталону</td><td>Паспорт: <code>^\d{4}\s\d{6}$</code></td></tr>
+<tr><td>Validity</td><td>Значение в допустимом диапазоне</td><td>Зарплата &gt; 0</td></tr>
+<tr><td>Completeness</td><td>Обязательные поля заполнены</td><td>ФИО IS NOT NULL</td></tr>
+<tr><td>Uniqueness</td><td>Нет дубликатов</td><td>employee_id UNIQUE</td></tr>
+<tr><td>Timeliness</td><td>Данные свежие</td><td>loaded_at &lt; 24h</td></tr>
+<tr><td>Consistency</td><td>Ссылочная целостность</td><td>employee_id EXISTS IN hr_personal</td></tr>
+<tr><td>Accessibility</td><td>Данные доступны</td><td>SELECT без ошибок</td></tr>
 </table>
 
-<div class="panel panel-warning" style="margin-top:20px">
-<strong>Следующий шаг:</strong> Перевести оставшихся потребителей с прямого доступа к 1С на витрины в ДВХ. Инфраструктура готова (510 ГБ уже в хранилище). Нужно: определить список потребителей, создать витрины под их потребности, переключить.
-</div>
-</section>
+<p>Подробнее о реализации DQ-проверок, паттерне WAP и архитектуре HRDWH — см. <a href="https://hr-dq-tdr.vercel.app" target="_blank">основной TDR: HR DQ Control Tower</a>.</p>
 
-</main>
+<div class="panel panel-danger" style="margin-top:24px">
+<strong>Резюме:</strong> Прямой read в 1С невозможен технически (обфусцированная схема) и нецелесообразен архитектурно (единая БД без шардирования, OLTP-оптимизация, отсутствие RLS/masking/DQ). Решение — контролируемая выгрузка через CDC в HRDWH с полным контуром проверки качества.
+</div>
+
 </body>
 </html>
